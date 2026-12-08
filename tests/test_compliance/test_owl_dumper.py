@@ -173,6 +173,10 @@ class TestOwlDumper(unittest.TestCase):
                   [py_mod.NamedThingWithMatchesAsURIs('x:a', exactMatch='http://example.org/b')],
                   [AnnotationAssertion(x_a, ann(SKOS.exactMatch, x_b))],
                   "If the range is uri then the value is an IRI, not a literal")
+        add_check("Annotation using curie values",
+                  [py_mod.NamedThingWithMatchesAsCURIEs('x:a', exactMatch='x:b')],
+                  [AnnotationAssertion(x_a, ann(SKOS.exactMatch, x_b))],
+                  "If the range is curie then the value is an IRI, not a literal")
         add_check("Axiom annotation with Literal value on annotation axiom",
                   [py_mod.DefinitionWithAxiomAnnotation('x:a', label='foo', definition='a foo is a foo',
                                                         definition_source=['Me'])],
