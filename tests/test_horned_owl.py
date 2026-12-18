@@ -30,7 +30,7 @@ def test_parse(ont, syntax, valid):
         print(onto.get_axioms_for_iri(c))
 
 def test_generate():
-    o = pyhornedowl.PyIndexedOntology()
+    o = pyhornedowl.Ontology()
     ont_iri = o.iri("https://example.com/")
     assert isinstance(ont_iri, IRI)
     assert str(ont_iri) == "https://example.com/"
@@ -42,8 +42,8 @@ def test_generate():
     o.add_prefix_mapping("ex", "https://example.com/ex/")
     assert str(o.curie("ex:A")) == "https://example.com/ex/A"
 
-    a = o.clazz(str(o.curie("ex:A")))
-    b = o.clazz("http://example.com/B")
+    a = o.class_(str(o.curie("ex:A")))
+    b = o.class_("http://example.com/B")
     p = o.object_property(str(o.curie("ex:p")))
     a_iri = IRI.parse("https://example.com/A")
     #a = Class(a_iri)
@@ -54,7 +54,7 @@ def test_generate():
     o.add_axiom(DeclareClass(b))
     ap = o.annotation_property(str(o.curie("ex:ap")))
     ann = Annotation(ap, SimpleLiteral("foo"))
-    o.add_axiom(ax, {ann})
+    o.add_axiom(AnnotatedComponent(ax, {ann}))
     x = o.iri("https://example.com/")
     print(x)
     o.save_to_file("/tmp/foo.ofn", "ofn")
@@ -63,12 +63,12 @@ def test_generate():
     print(o.curie("ex:[p]"))
 
 def test_class_expressions():
-    o = pyhornedowl.PyIndexedOntology()
+    o = pyhornedowl.Ontology()
     o.add_prefix_mapping("", "https://example.com/")
 
-    A = o.clazz(":A")
-    B = o.clazz(":B")
-    C = o.clazz(":C")
+    A = o.class_(":A")
+    B = o.class_(":B")
+    C = o.class_(":C")
     r = o.object_property("r")
 
     assert A & B == ObjectIntersectionOf([A, B])

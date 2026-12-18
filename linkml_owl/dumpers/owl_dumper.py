@@ -23,7 +23,6 @@ from linkml_runtime.linkml_model.meta import ClassDefinition, SchemaDefinition, 
 from linkml_runtime.utils.formatutils import underscore, camelcase
 from linkml_runtime.utils.metamodelcore import URIorCURIE
 
-from pyhornedowl import PyIndexedOntology
 from pyhornedowl.model import IRI, ObjectSomeValuesFrom, \
     Literal, \
     ObjectUnionOf, SubClassOf, ClassAssertion, \
@@ -44,6 +43,16 @@ from linkml_runtime.utils.yamlutils import YAMLRoot
 from linkml_owl.util.loader_wrapper import load_structured_file
 from linkml_owl.util.owl_util import get_declarations, as_class_expression, as_class_expression_list, Axiom, Ontology, \
     add_axiom, instantiate_restriction
+
+
+def _verbatim_iri(iri: str) -> IRI:
+    """
+    Make an IRI from a string as-is.
+
+    Ontology.iri() treats any string without "://" as a CURIE and raises if the
+    prefix is unknown, so it cannot be used for unexpanded CURIEs such as rdfs:label.
+    """
+    return IRI.parse(iri)
 
 
 @functools.lru_cache(maxsize=None)
@@ -207,7 +216,7 @@ class OWLDumper(Dumper):
         return f"_:b{self._blank_node_counter}"
 
     def to_ontology_document(self, element: Union[YAMLRoot, List[YAMLRoot]], schema: Union[SchemaDefinition, str],
-                             iri: str = None) -> PyIndexedOntology:
+                             iri: str = None) -> Ontology:
         """
         Recursively convert a linkml instance tree to an OWL Ontology Document.
 
@@ -217,8 +226,8 @@ class OWLDumper(Dumper):
         :return:
         """
         # TODO: Figure how to set ontology IRI
-        # o = PyIndexedOntology(schema.id)
-        o = PyIndexedOntology()
+        # o = Ontology(schema.id)
+        o = Ontology()
         self.ontology = o
         if isinstance(schema, SchemaDefinition):
             self.schema = schema
@@ -298,24 +307,23 @@ class OWLDumper(Dumper):
             # not an enum - carry on
             pass
         if not self._instance_of_linkml_class(element):
-            ont = self.ontology
             # TODO: better way of detecting atoms
             if is_element_an_object:
                 # foreign key
-                return ont.iri(self._get_IRI_str(element))
+                return _verbatim_iri(self._get_IRI_str(element))
             elif isinstance(element, URIorCURIE):
-                return ont.iri(self._get_IRI_str(element))
+                return _verbatim_iri(self._get_IRI_str(element))
             elif isinstance(element, str):
                 return SimpleLiteral(element)
             elif isinstance(element, bool):
                 # bool must come before int since bool is a subclass of int
-                datatype = ont.iri("http://www.w3.org/2001/XMLSchema#boolean")
+                datatype = _verbatim_iri("http://www.w3.org/2001/XMLSchema#boolean")
                 return DatatypeLiteral(str(element).lower(), datatype)
             elif isinstance(element, int):
-                datatype = ont.iri("http://www.w3.org/2001/XMLSchema#integer")
+                datatype = _verbatim_iri("http://www.w3.org/2001/XMLSchema#integer")
                 return DatatypeLiteral(str(element), datatype)
             elif isinstance(element, float):
-                datatype = ont.iri("http://www.w3.org/2001/XMLSchema#double")
+                datatype = _verbatim_iri("http://www.w3.org/2001/XMLSchema#double")
                 return DatatypeLiteral(str(element), datatype)
             else:
                 # Fallback: convert to string literal
@@ -359,7 +367,7 @@ class OWLDumper(Dumper):
             if slot is None:
                 raise ValueError(f'Cannot find slot {c.name}.{k} // {vars(element)} element={element}')
             if slot.identifier:
-                subj = o.iri(self._get_IRI_str(v))
+                subj = _verbatim_iri(self._get_IRI_str(v))
                 logging.debug("set subj from %s=%s asURI: %s", slot.name, v, subj)
         if AnonymousIndividual.__name__ in cls_interps or (subj is None and "Individual" in cls_interps):
             subj = AnonymousIndividual(self._next_blank_node_id())
@@ -404,7 +412,7 @@ class OWLDumper(Dumper):
                             ann_vals = [ann_vals]
                         for ann_val in ann_vals:
                             ann_val = self.transform(ann_val, schema, is_element_an_object=ann_slot.range in self.schema.classes)
-                            ann_slot_iri = o.iri(self._get_IRI_str(ann_slot.slot_uri))
+                            ann_slot_iri = _verbatim_iri(self._get_IRI_str(ann_slot.slot_uri))
                             axiom_annotations.append(Annotation(AnnotationProperty(ann_slot_iri), ann_val))
             # templates
             for tmpl in owl_templates:
@@ -601,7 +609,7 @@ class OWLDumper(Dumper):
                         prop = o.object_property(str(subj)) if isinstance(subj, IRI) else subj
                         axiom = ObjectPropertyRange(prop, _as_class_expression(parent))
                     elif axiom_type == AnnotationAssertion:
-                        ap = AnnotationProperty(o.iri(slot_uri))
+                        ap = AnnotationProperty(_verbatim_iri(slot_uri))
                         axiom = AnnotationAssertion(subj, Annotation(ap, parent))
                     else:
                         raise ValueError(f'Unknown axiom type: {axiom_type}')
@@ -664,7 +672,7 @@ class OWLDumper(Dumper):
         :param axiom_annotations:
         :return:
         """
-        ontology.add_axiom(axiom, set(axiom_annotations))
+        ontology.add_axiom(AnnotatedComponent(axiom, set(axiom_annotations)))
 
     def _instance_of_linkml_class(self, v) -> bool:
         try:
@@ -996,11 +1004,11 @@ class OWLDumper(Dumper):
                     return f'<{iri_str}>'
                 return iri_str
             elif isinstance(expr, Class):
-                # Class.first is the IRI
-                return _serialize_to_ofn(expr.first)
+                # Class.iri is the IRI
+                return _serialize_to_ofn(expr.iri)
             elif isinstance(expr, ObjectProperty):
-                # ObjectProperty.first is the IRI
-                return _serialize_to_ofn(expr.first)
+                # ObjectProperty.iri is the IRI
+                return _serialize_to_ofn(expr.iri)
             elif isinstance(expr, SimpleLiteral):
                 # OFN literal: "value"
                 return f'"{expr.literal}"'
@@ -1008,46 +1016,46 @@ class OWLDumper(Dumper):
                 # OFN typed literal: "value"^^<datatype>
                 return f'"{expr.literal}"^^{_serialize_to_ofn(expr.datatype_iri)}'
             elif isinstance(expr, ObjectSomeValuesFrom):
-                # ObjectSomeValuesFrom has ope (property) and bce (class expression)
-                prop = _serialize_to_ofn(expr.ope)
-                filler = _serialize_to_ofn(expr.bce)
+                # ObjectSomeValuesFrom has object_property_expression and class_expression
+                prop = _serialize_to_ofn(expr.object_property_expression)
+                filler = _serialize_to_ofn(expr.class_expression)
                 return f'ObjectSomeValuesFrom({prop} {filler})'
             elif isinstance(expr, ObjectAllValuesFrom):
-                prop = _serialize_to_ofn(expr.ope)
-                filler = _serialize_to_ofn(expr.bce)
+                prop = _serialize_to_ofn(expr.object_property_expression)
+                filler = _serialize_to_ofn(expr.class_expression)
                 return f'ObjectAllValuesFrom({prop} {filler})'
             elif isinstance(expr, ObjectIntersectionOf):
-                # ObjectIntersectionOf.first is a list of class expressions
-                operands = ' '.join(_serialize_to_ofn(op) for op in expr.first)
+                # ObjectIntersectionOf.operands is a list of class expressions
+                operands = ' '.join(_serialize_to_ofn(op) for op in expr.operands)
                 return f'ObjectIntersectionOf({operands})'
             elif isinstance(expr, ObjectUnionOf):
-                operands = ' '.join(_serialize_to_ofn(op) for op in expr.first)
+                operands = ' '.join(_serialize_to_ofn(op) for op in expr.operands)
                 return f'ObjectUnionOf({operands})'
             elif isinstance(expr, ObjectMinCardinality):
                 # Check attribute names for cardinality
-                prop = _serialize_to_ofn(expr.ope)
-                n = expr.n
-                if hasattr(expr, 'bce') and expr.bce:
-                    filler = _serialize_to_ofn(expr.bce)
+                prop = _serialize_to_ofn(expr.object_property_expression)
+                n = expr.cardinality
+                if expr.class_expression:
+                    filler = _serialize_to_ofn(expr.class_expression)
                     return f'ObjectMinCardinality({n} {prop} {filler})'
                 return f'ObjectMinCardinality({n} {prop})'
             elif isinstance(expr, DataHasValue):
-                # DataHasValue has dp (data property) and l (literal)
-                prop = _serialize_to_ofn(expr.dp)
-                lit = _serialize_to_ofn(expr.l)
+                # DataHasValue has data_property and literal
+                prop = _serialize_to_ofn(expr.data_property)
+                lit = _serialize_to_ofn(expr.literal)
                 return f'DataHasValue({prop} {lit})'
             elif isinstance(expr, DataSomeValuesFrom):
-                prop = _serialize_to_ofn(expr.dp)
-                dr = _serialize_to_ofn(expr.dr)
+                prop = _serialize_to_ofn(expr.data_property)
+                dr = _serialize_to_ofn(expr.data_range)
                 return f'DataSomeValuesFrom({prop} {dr})'
             elif isinstance(expr, DataAllValuesFrom):
-                prop = _serialize_to_ofn(expr.dp)
-                dr = _serialize_to_ofn(expr.dr)
+                prop = _serialize_to_ofn(expr.data_property)
+                dr = _serialize_to_ofn(expr.data_range)
                 return f'DataAllValuesFrom({prop} {dr})'
             elif isinstance(expr, DataProperty):
-                return _serialize_to_ofn(expr.first)
+                return _serialize_to_ofn(expr.iri)
             elif isinstance(expr, Datatype):
-                return _serialize_to_ofn(expr.first)
+                return _serialize_to_ofn(expr.iri)
             elif isinstance(expr, str):
                 # Already a string (e.g., from earlier processing)
                 if '://' in expr:
