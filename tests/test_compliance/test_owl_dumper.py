@@ -100,7 +100,7 @@ class TestOwlDumper(unittest.TestCase):
         # print(py_str)
         py_mod = compile_python(py_str)
 
-        ont = pyhornedowl.PyIndexedOntology()
+        ont = pyhornedowl.Ontology()
         for ns in [X, BFO, IAO, RO, SCHEMA]:
             ont.add_prefix_mapping(ns.prefix, str(ns))
 
@@ -129,28 +129,28 @@ class TestOwlDumper(unittest.TestCase):
         x_src1 = ont.iri(X.src1)
         x_src2 = ont.iri(X.src2)
         part_of = ObjectProperty(ont.iri(BFO['0000050']))
-        x_a_cls = ont.clazz(str(x_a))
-        x_b_cls = ont.clazz(str(x_b))
-        x_c_cls = ont.clazz(str(x_c))
-        x_genus_cls = ont.clazz(str(ont.iri(X.genus)))
-        x_new_cls = ont.clazz(str(ont.iri(X.NewClass)))
-        x_in_cls = ont.clazz(str(ont.iri(X.IN)))
-        x_h_cls = ont.clazz(str(ont.iri(X.H)))
+        x_a_cls = ont.class_(str(x_a))
+        x_b_cls = ont.class_(str(x_b))
+        x_c_cls = ont.class_(str(x_c))
+        x_genus_cls = ont.class_(str(ont.iri(X.genus)))
+        x_new_cls = ont.class_(str(ont.iri(X.NewClass)))
+        x_in_cls = ont.class_(str(ont.iri(X.IN)))
+        x_h_cls = ont.class_(str(ont.iri(X.H)))
 
         # Disease-related IRIs
         disease_location = ObjectProperty(ont.iri(RO['0004026']))
         has_phenotype = ObjectProperty(ont.iri(RO['0002200']))
-        x_cancer_cls = ont.clazz(str(ont.iri(X.Cancer)))
-        x_lung_cancer_cls = ont.clazz(str(ont.iri(X.LungCancer)))
-        x_lung_cls = ont.clazz(str(ont.iri(X.Lung)))
-        x_disease_cls = ont.clazz(str(ont.iri(X.Disease)))
-        x_brain_disease_cls = ont.clazz(str(ont.iri(X.BrainDisease)))
-        x_brain_cls = ont.clazz(str(ont.iri(X.Brain)))
-        x_tremor_cls = ont.clazz(str(ont.iri(X.Tremor)))
-        x_parkinsonism_cls = ont.clazz(str(ont.iri(X.Parkinsonism)))
-        x_nsd_cls = ont.clazz(str(ont.iri(X.NervousSystemDisorder)))
-        x_brain_neuropathy_cls = ont.clazz(str(ont.iri(X.BrainNeuropathy)))
-        x_neuropathy_cls = ont.clazz(str(ont.iri(X.Neuropathy)))
+        x_cancer_cls = ont.class_(str(ont.iri(X.Cancer)))
+        x_lung_cancer_cls = ont.class_(str(ont.iri(X.LungCancer)))
+        x_lung_cls = ont.class_(str(ont.iri(X.Lung)))
+        x_disease_cls = ont.class_(str(ont.iri(X.Disease)))
+        x_brain_disease_cls = ont.class_(str(ont.iri(X.BrainDisease)))
+        x_brain_cls = ont.class_(str(ont.iri(X.Brain)))
+        x_tremor_cls = ont.class_(str(ont.iri(X.Tremor)))
+        x_parkinsonism_cls = ont.class_(str(ont.iri(X.Parkinsonism)))
+        x_nsd_cls = ont.class_(str(ont.iri(X.NervousSystemDisorder)))
+        x_brain_neuropathy_cls = ont.class_(str(ont.iri(X.BrainNeuropathy)))
+        x_neuropathy_cls = ont.class_(str(ont.iri(X.Neuropathy)))
 
         add_check("Annotation using literals",
                   [py_mod.NamedThing('x:a', label='foo')],
@@ -420,7 +420,7 @@ class TestOwlDumper(unittest.TestCase):
             generated_axioms = doc.get_axioms()
             for axiom in doc.get_axioms():
                 if isinstance(axiom, AnnotatedComponent):
-                    if len(axiom.ann) == 0:
+                    if len(axiom.annotations) == 0:
                         generated_axioms.append(axiom.component)
             for axiom in check.axioms:
                 # print(f'TESTING FOR: {axiom}')
